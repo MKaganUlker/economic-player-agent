@@ -243,8 +243,11 @@ No extra text.
 
     def decide(
         self,
-        state
+        state,
+        rejected=None,
+        error=None
     ):
+        """Ask for a decision; after a bad reply, show the model that reply and its error."""
 
 
         prompt = self.create_prompt(
@@ -252,18 +255,41 @@ No extra text.
         )
 
 
+        messages = [
+
+            {
+                "role": "user",
+                "content": prompt
+            }
+
+        ]
+
+
+        if error is not None:
+
+            messages += [
+
+                {
+                    "role": "assistant",
+                    "content": rejected
+                },
+
+                {
+                    "role": "user",
+                    "content": (
+                        f"Your reply was rejected: {error}\n"
+                        "Return ONLY the corrected JSON."
+                    )
+                }
+
+            ]
+
+
         response = ollama.chat(
 
             model=self.model,
 
-            messages=[
-
-                {
-                    "role": "user",
-                    "content": prompt
-                }
-
-            ],
+            messages=messages,
 
             options={
 

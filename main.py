@@ -57,6 +57,16 @@ def main():
     print("\nFINAL RESULT")
 
     print(
+        "Rejected replies: "
+        f"{sum(len(month['errors']) for month in simulator.history)}"
+    )
+
+    print(
+        "Months skipped after a failed retry: "
+        f"{sum(month['skipped'] for month in simulator.history)}"
+    )
+
+    print(
         f"Net Worth: {player.net_worth()}"
     )
 

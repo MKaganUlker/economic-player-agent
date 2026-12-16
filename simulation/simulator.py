@@ -1,10 +1,15 @@
-import json
 import time
 
 
+from agent.decision import InvalidReply, parse_reply
 from agent.react_agent import ReactAgent
 
 from actions import TOOLS
+
+
+# One more try can fix a formatting slip; more would hide how often the model is wrong.
+MAX_RETRIES = 1
+
 
 class Simulator:
 
@@ -138,6 +143,47 @@ class Simulator:
 
 
 
+    def ask_agent(
+        self,
+        state
+    ):
+        """Return (decision, errors); after the last bad reply the month is skipped."""
+
+        errors = []
+
+        reply = None
+
+
+        for _ in range(1 + MAX_RETRIES):
+
+            reply = self.agent.decide(
+                state,
+                rejected=reply,
+                error=errors[-1] if errors else None
+            )
+
+
+            try:
+
+                return parse_reply(reply), errors
+
+            except InvalidReply as error:
+
+                errors.append(str(error))
+
+
+        return {
+
+            "thought": "No valid reply from the model",
+
+            "action": "do_nothing",
+
+            "parameters": {}
+
+        }, errors
+
+
+
     def run_month(self):
 
 
@@ -147,7 +193,7 @@ class Simulator:
         start = time.perf_counter()
 
 
-        decision_text = self.agent.decide(
+        decision, errors = self.ask_agent(
             state
         )
 
@@ -156,11 +202,6 @@ class Simulator:
             time.perf_counter()
             -
             start
-        )
-
-
-        decision = json.loads(
-            decision_text
         )
 
 
@@ -176,6 +217,10 @@ class Simulator:
             "decision": decision,
 
             "result": result,
+
+            "errors": errors,
+
+            "skipped": len(errors) > MAX_RETRIES,
 
             "time": elapsed,
 
@@ -209,6 +254,9 @@ Reason:
 
 Result:
 {result}
+
+Rejected replies:
+{len(errors)}
 
 Net Worth:
 {self.player.net_worth()}
