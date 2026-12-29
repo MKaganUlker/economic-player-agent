@@ -32,7 +32,8 @@ number of rejected replies and skipped months. Every check comes before any mone
 
 ## Run
 
-Needs [Ollama](https://ollama.com) and a model; set its name in `config.py`.
+Needs Python 3.11 or newer, [Ollama](https://ollama.com) and a model. The default is `gemma4:e4b`; change
+`MODEL_NAME` in `config.py` to use another one.
 
 ```bash
 pip install -r requirements.txt
@@ -48,8 +49,10 @@ This is an unfinished experiment, and its results say nothing about how good a m
   encourages always lose.
 - Only stock return changes the outcome; inflation and unemployment are shown to the model but have no effect.
 - Runs are not reproducible, because the random changes have no fixed seed.
-- Memory records capability choices only, not investments or rejected actions.
-- There is no comparison with simple rules yet.
+- The agent does not learn. The prompt repeats the last five memory entries, and those record capability
+  choices only, not investments, results or rejected replies.
+- The agent has not been compared with simple rules (such as investing a fixed share every month), so there is
+  no evidence that it does better than they would.
 
 For an agent with a measured evaluation, see
 [support-agent-evals](https://github.com/MKaganUlker/support-agent-evals).
