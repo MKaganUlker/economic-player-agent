@@ -1,458 +1,59 @@
 # Economic Player Agent
 
-> An autonomous AI agent living inside an economic simulation, making decisions, managing resources, developing capabilities, and optimizing long-term wealth.
+[![ci](https://github.com/MKaganUlker/economic-player-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/MKaganUlker/economic-player-agent/actions/workflows/tests.yml)
 
----
-
-## Overview
-
-Most AI agents only generate responses.
-
-**Economic Player Agent takes actions.**
-
-This project builds an autonomous decision-making system where a local LLM controls a simulated economic player.
-
-The agent's objective:
-
-> **Maximize long-term net worth.**
-
-The agent does not follow predefined financial rules.
-
-Instead, it:
-
-1. Observes the current economic state.
-2. Reasons about possible strategies.
-3. Selects an action.
-4. Executes actions through tools.
-5. Experiences consequences.
-6. Stores previous decisions.
-7. Improves future decisions.
-
-The simulation environment is deterministic and reproducible, while the intelligence comes from a local LLM.
-
----
-
-# Core Idea
-
-Traditional economic simulations use fixed rules:
-
-```python
-if inflation_high:
-    invest()
-
-if cash_low:
-    save()
-```
-
-This project replaces hard-coded behavior with an autonomous reasoning loop:
+An experiment: a local LLM plays a person in a small simulated economy and picks one action a month.
+The part worth reading is the gate between the model and the simulation, because a language model
+sometimes returns text, a missing field or a negative amount where a decision was expected.
 
 ```
-              Economic World
-
-                    |
-                    v
-
-            State Observation
-
-                    |
-                    v
-
-              LLM Reasoning
-
-                    |
-                    v
-
-            Action Selection
-
-                    |
-                    v
-
-             Tool Execution
-
-                    |
-                    v
-
-            World Update
-
-                    |
-                    v
-
-              Memory Storage
-
-                    |
-                    v
-
-            Next Decision
+state -> prompt -> local LLM (Ollama) -> parse_reply (Pydantic) -> action -> next month
+                        ^                       |
+                        +-- error message ------+   one retry, then the month is skipped
 ```
 
-The LLM does not directly modify the world.
+## What happens to a bad reply
 
-It controls an agent that interacts with the world through controlled actions.
+| Reply | Result |
+|---|---|
+| Not JSON, or JSON inside a code block | Rejected; the model sees its reply and the error, and gets one more try |
+| Missing field, or a number sent as text | Same |
+| Negative amount, unknown asset, made-up project | Same; no money moves |
+| Second bad reply in a month | The month is skipped and counted |
 
----
+There is one retry on purpose: more would hide how often the model is wrong. The run ends with the
+number of rejected replies and skipped months. Every check comes before any money moves.
 
-# Current Features
+## The world
 
-## Autonomous AI Agent
+- **Player:** cash, salary, expenses, investments, capabilities, side projects
+- **Economy:** inflation, stock return and unemployment drift a little at random every month
+- **Actions:** invest, develop a capability, start a side project, cut expenses, wait
 
-- Local LLM powered reasoning
-- ReAct-style architecture
-- Structured JSON outputs
-- Goal-oriented decision making
-- Tool-based action execution
-- Decision time measurement
-- Simulation history tracking
+## Run
 
----
+Needs [Ollama](https://ollama.com) and a model; set its name in `config.py`.
 
-# Economic Simulation
-
-The player model includes:
-
-```
-Player
-
-├── Cash
-├── Salary
-├── Expenses
-├── Investments
-├── Debt
-├── Capabilities
-└── Memory
+```bash
+pip install -r requirements.txt
+python main.py               # 12 months
+python -m pytest -q tests    # fake replies, no model needed
 ```
 
-The economy contains:
+## Known limits
 
-```
-Economy
+This is an unfinished experiment, and its results say nothing about how good a model is at managing money:
 
-├── Inflation
-├── Stock Returns
-├── Unemployment
-└── Market Changes
-```
+- Capabilities and side projects cost money but never pay back, so the long-term choices the prompt
+  encourages always lose.
+- Only stock return changes the outcome; inflation and unemployment are shown to the model but have no effect.
+- Runs are not reproducible, because the random changes have no fixed seed.
+- Memory records capability choices only, not investments or rejected actions.
+- There is no comparison with simple rules yet.
 
-Every simulation month changes the world and forces the agent to adapt.
+For an agent with a measured evaluation, see
+[support-agent-evals](https://github.com/MKaganUlker/support-agent-evals).
 
----
+## How it was built
 
-# Action System
-
-The agent can choose strategic actions.
-
-Current actions:
-
-## Allocate Capital
-
-Invest available resources into assets.
-
-Example:
-
-```json
-{
-    "action": "allocate_capital",
-    "parameters": {
-        "amount": 5000,
-        "asset": "stocks"
-    }
-}
-```
-
----
-
-## Develop Capability
-
-Improve future earning potential.
-
-Capabilities have:
-
-- Cost
-- Cooldown
-- Long-term benefits
-- Historical tracking
-
-Example:
-
-```json
-{
-    "action": "develop_capability",
-    "parameters": {
-        "capability": "machine_learning"
-    }
-}
-```
-
-The agent must decide whether investing in itself is better than immediate financial gains.
-
----
-
-## Manage Expenses
-
-Optimize spending behavior.
-
-Example:
-
-```json
-{
-    "action": "manage_expenses",
-    "parameters": {
-        "strategy": "reduce_costs"
-    }
-}
-```
-
----
-
-## Do Nothing
-
-Sometimes waiting is the optimal decision.
-
-The agent can choose not to act when opportunities are unfavorable.
-
----
-
-# Memory System
-
-The agent learns from previous decisions.
-
-Instead of:
-
-```
-Observe
-  |
-Decide
-  |
-Forget
-```
-
-The goal is:
-
-```
-Observe
-  |
-Decide
-  |
-Execute
-  |
-Remember
-  |
-Improve
-```
-
-Example memory record:
-
-```json
-{
-    "month": 5,
-    "action": "develop_capability",
-    "capability": "machine_learning",
-    "result": "success"
-}
-```
-
-Future decisions can use previous experiences.
-
----
-
-# Example Decision
-
-```json
-{
-    "thought": "The market return is positive, but increasing future capability may create higher long-term value.",
-    "action": "develop_capability",
-    "parameters": {
-        "capability": "machine_learning"
-    }
-}
-```
-
----
-
-# Architecture
-
-```
-                     Environment
-
-                          |
-                          v
-
-                  State Observation
-
-                          |
-                          v
-
-                    ReAct Agent
-
-                          |
-                          v
-
-                 Structured Decision
-
-                          |
-                          v
-
-                    Tool System
-
-              +-----------+-----------+
-              |                       |
-              v                       v
-
-       Economic Actions        Capability Actions
-
-              |                       |
-
-              +-----------+-----------+
-
-                          |
-                          v
-
-                 Updated Player State
-
-                          |
-                          v
-
-                    Memory Update
-
-                          |
-                          v
-
-                 Future Decisions
-```
-
----
-
-# Why This Project?
-
-Most AI projects stop at:
-
-```
-User -> LLM -> Answer
-```
-
-This project explores:
-
-```
-Agent -> Environment -> Action -> Consequence -> Learning
-```
-
-The system separates:
-
-- Intelligence
-- Environment
-- Actions
-- Memory
-- Simulation
-
-This creates a foundation for:
-
-- Autonomous agents
-- Multi-agent environments
-- Economic simulations
-- Digital twins
-- Strategy optimization systems
-
----
-
-# Roadmap
-
-## Version 1
-
-* [x] Economic world  
-* [x] Player model  
-* [x] Local LLM integration  
-* [x] ReAct agent  
-* [x] Tool execution  
-* [x] Monthly simulation loop  
-
-
-## Version 2
-
-* [ ] Long-term memory improvement  
-* [ ] Better capability system  
-* [ ] More realistic economy  
-* [ ] Market events  
-* [ ] Risk evaluation  
-
-
-## Version 3
-
-* [ ] Planning agent  
-* [ ] Strategy generation  
-* [ ] Multi-step objectives  
-* [ ] Self-evaluation  
-
-
-## Version 4
-
-* [ ] Verification agent  
-* [ ] Self-correcting execution loop  
-* [ ] Monte Carlo strategy evaluation  
-* [ ] Multiple competing agents  
-* [ ] Full simulated economy  
-
-
----
-
-# Tech Stack
-
-- Python
-- Ollama
-- Local LLMs
-- Qwen / Gemma models
-- Dataclasses
-- JSON structured outputs
-
-
----
-
-# Design Philosophy
-
-## Local First
-
-No external API dependency.
-
-The entire system can run locally.
-
-## Transparent
-
-Every decision has:
-
-- Reasoning
-- Action
-- Result
-- Historical record
-
-## Modular
-
-Components can be replaced independently:
-
-- LLM model
-- Economy
-- Player logic
-- Actions
-- Memory
-
-
----
-
-# Vision
-
-The goal is not to build another chatbot.
-
-The goal is to create an autonomous decision-making system capable of:
-
-- Understanding environments
-- Planning actions
-- Executing strategies
-- Learning from outcomes
-- Improving decisions over time
-
-
-Future possibilities:
-
-- Autonomous digital twins
-- Multi-agent economies
-- AI researchers
-- Self-improving simulation environments
-
----
+The validation and its tests were written with AI coding agents (Claude Code).
